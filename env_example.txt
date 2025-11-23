@@ -1,0 +1,10 @@
+# Pinecone Configuration
+PINECONE_API_KEY=your_pinecone_api_key_here
+PINECONE_ENVIRONMENT=us-east-1
+PINECONE_INDEX_NAME=face-recognition-exam
+
+# API Settings (optional)
+API_HOST=0.0.0.0
+API_PORT=5000
+DEBUG=True
+

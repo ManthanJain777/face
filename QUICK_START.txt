@@ -1,0 +1,55 @@
+╔══════════════════════════════════════════════════════════════════╗
+║     FACE RECOGNITION SYSTEM - QUICK START GUIDE                 ║
+╚══════════════════════════════════════════════════════════════════╝
+
+📖 For detailed instructions, see: STARTUP_GUIDE.md
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: Install Dependencies
+─────────────────────────────
+pip install -r requirements.txt
+
+STEP 2: Get Pinecone API Key
+─────────────────────────────
+1. Sign up at https://www.pinecone.io/ (free account)
+2. Get your API key from dashboard
+3. Copy env_example.txt to .env
+4. Edit .env and paste your API key
+
+STEP 3: Upload Faces to Pinecone
+─────────────────────────────────
+python setup_pinecone.py
+
+This will:
+- Create Pinecone index
+- Process all images in face_db/ folder
+- Upload face embeddings with user names
+
+STEP 4: Start the Server
+─────────────────────────
+python app.py
+
+Server will run on: http://0.0.0.0:5000
+
+STEP 5: Test from iPhone
+─────────────────────────
+1. Find your computer's IP address (ipconfig on Windows)
+2. On iPhone, open: http://YOUR_IP:5000/test_iphone.html
+3. Allow camera access and scan a face
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ CHECKLIST:
+□ Dependencies installed
+□ Pinecone account created
+□ .env file configured with API key
+□ Face images in face_db/ folder
+□ Faces uploaded to Pinecone
+□ Server running
+□ Can access from iPhone
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📚 For troubleshooting and detailed steps, see STARTUP_GUIDE.md
+

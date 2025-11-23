@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Scanner - Exam Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 20px;
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        #video {
+            width: 100%;
+            border-radius: 15px;
+            background: #000;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        input {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        button {
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background: #f5f5f5;
+            min-height: 100px;
+            font-family: monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 Face Recognition Scanner</h1>
+        <video id="video" autoplay playsinline></video>
+        <div class="controls">
+            <input type="text" id="examCenter" placeholder="Exam Center (optional)" />
+            <input type="text" id="serverUrl" placeholder="Server URL (e.g., http://192.168.1.100:5000)" value="http://localhost:5000" />
+            <button id="captureBtn" onclick="capture()">Capture & Recognize</button>
+        </div>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const resultDiv = document.getElementById('result');
+        let stream = null;
+
+        // Start camera
+        async function startCamera() {
+            try {
+                // Check if getUserMedia is available
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    // Fallback for older browsers
+                    navigator.getUserMedia = navigator.getUserMedia || 
+                                           navigator.webkitGetUserMedia || 
+                                           navigator.mozGetUserMedia || 
+                                           navigator.msGetUserMedia;
+                    
+                    if (!navigator.getUserMedia) {
+                        throw new Error('getUserMedia is not supported in this browser. Please use a modern browser like Chrome, Firefox, or Safari.');
+                    }
+                    
+                    // Use legacy API
+                    navigator.getUserMedia({ video: true }, 
+                        function(mediaStream) {
+                            video.srcObject = mediaStream;
+                            stream = mediaStream;
+                            resultDiv.textContent = 'Camera ready. Position your face and click "Capture & Recognize"';
+                        },
+                        function(err) {
+                            resultDiv.className = 'error';
+                            resultDiv.textContent = 'Error accessing camera: ' + err.message + '. Make sure you\'re accessing via http://localhost (not file://)';
+                        }
+                    );
+                } else {
+                    // Modern API
+                    stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { 
+                            facingMode: 'user',
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        } 
+                    });
+                    video.srcObject = stream;
+                    resultDiv.textContent = 'Camera ready. Position your face and click "Capture & Recognize"';
+                }
+            } catch (err) {
+                resultDiv.className = 'error';
+                let errorMsg = 'Error accessing camera: ' + err.message;
+                
+                // Check if accessing via file://
+                if (window.location.protocol === 'file:') {
+                    errorMsg += '\n\n⚠️ You must access this page via HTTP server, not file://\n';
+                    errorMsg += 'Use: http://localhost:8000/test_iphone.html';
+                }
+                
+                // Check browser support
+                if (!navigator.mediaDevices) {
+                    errorMsg += '\n\n⚠️ Your browser may not support camera access. Try Chrome, Firefox, or Safari.';
+                }
+                
+                resultDiv.textContent = errorMsg;
+            }
+        }
+
+        async function capture() {
+            const captureBtn = document.getElementById('captureBtn');
+            const serverUrl = document.getElementById('serverUrl').value || 'http://localhost:5000';
+            const examCenter = document.getElementById('examCenter').value || null;
+            
+            if (!video.videoWidth || !video.videoHeight) {
+                resultDiv.className = 'error';
+                resultDiv.textContent = 'Please wait for camera to initialize';
+                return;
+            }
+
+            captureBtn.disabled = true;
+            resultDiv.className = 'loading';
+            resultDiv.textContent = 'Processing...';
+
+            try {
+                // Capture frame
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+                
+                // Convert to base64
+                const imageData = canvas.toDataURL('image/jpeg', 0.8);
+                
+                // Send to server
+                const response = await fetch(`${serverUrl}/recognize`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        image: imageData,
+                        exam_center: examCenter
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.className = 'success';
+                    resultDiv.textContent = `✅ SUCCESS!\n\n` +
+                        `Name: ${data.user_name || data.user_id}\n` +
+                        `User ID: ${data.user_id}\n` +
+                        `Similarity: ${(data.similarity * 100).toFixed(2)}%\n\n` +
+                        `Attendance Recorded:\n` +
+                        `Date: ${data.attendance.date}\n` +
+                        `Time: ${data.attendance.time}\n` +
+                        `Day: ${data.attendance.day}\n` +
+                        (data.attendance.exam_center ? `Exam Center: ${data.attendance.exam_center}\n` : '');
+                } else {
+                    resultDiv.className = 'error';
+                    resultDiv.textContent = `❌ NOT RECOGNIZED\n\n` +
+                        `Error: ${data.error}\n` +
+                        `Similarity: ${(data.similarity * 100).toFixed(2)}%\n\n` +
+                        `Please try again with better lighting or positioning.`;
+                }
+            } catch (err) {
+                resultDiv.className = 'error';
+                resultDiv.textContent = 'Error: ' + err.message + '\n\nMake sure the server is running and the URL is correct.';
+            } finally {
+                captureBtn.disabled = false;
+            }
+        }
+
+        // Start camera when page loads
+        startCamera();
+    </script>
+</body>
+</html>
+
